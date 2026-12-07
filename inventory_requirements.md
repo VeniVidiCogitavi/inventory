@@ -1,6 +1,6 @@
 # Requirements for a new Household Inventory Management Tool
 
-**Status:** Draft v0.3, ready for the design phase (2026-12-06)
+**Status:** Draft v0.5, ready for the design phase (2026-12-07)
 
 Priorities: **(M)** Must have for the first usable release · **(S)** Should have · **(C)** Could have / later.
 
@@ -57,9 +57,13 @@ The tool exists to achieve these goals:
 
 ## 5. Architecture and Platform Constraints
 
-- **AR-1 (M)** The core tool runs as a networked service on a stand-alone Linux machine on the home network.
+- **AR-1 (M)** The core tool runs as a networked service on a dedicated Linux server on the home network:
+  - **Hardware:** a mini-PC bought specifically for this tool and used for nothing else. Its specifications (CPU, memory, SSD capacity) are not fixed yet: the design phase will set them from the chosen architecture and the scale targets in NF-2.
+  - **Storage:** the live database is kept on the mini-PC's integrated SSD (see AR-3).
+  - **Network:** wired to the home network by Ethernet, not Wi-Fi.
+  - **Power:** supported by the existing household UPS, connected to the mini-PC by USB so the server can read the UPS status (on battery, battery level, low battery) during a power failure (see NF-4).
 - **AR-2 (M)** No cloud dependency: every core function works with the internet disconnected. Internet access may *optionally* enhance the tool (e.g. looking up an unknown UPC) but must never be required.
-- **AR-3 (M)** Data is kept on Network Attached Storage (NAS), giving redundancy and the ability to back it up. *Design note:* running a live database directly over a network file share risks corruption. The design should decide between (a) the database on the NAS via a supported mechanism, or (b) a local database with frequent automated backups to the NAS. Either satisfies this requirement if BK-1–BK-3 are met.
+- **AR-3 (M)** The live database runs on the server's integrated SSD, not on a network file share (running a live database over a network share risks corruption). Network Attached Storage (NAS) provides redundancy: frequent automated backups are written to the NAS, meeting BK-1–BK-3.
 - **AR-4 (M)** A browser-based web client, served from the Linux machine, lets Windows PCs (and any other device with a modern browser) on the home network manage the inventory: all functions, including administration and reports. No installed Windows application is required.
 - **AR-5 (M)** An Android application handles actions best done at the point of storage:
   - Entering new items as they are purchased
@@ -70,6 +74,11 @@ The tool exists to achieve these goals:
 - **AR-7 (M)** The system prints sticker labels on a portable label printer. No printer has been chosen yet. The printer will be chosen for a documented SDK or standard printing protocol supported from Android and/or the server. The design keeps label layout and size configurable rather than tied to one model.
 - **AR-8 (M)** The system produces hard-copy output that supports inventory management during a power failure (see §6.13).
 - **AR-9 (M)** Access is restricted to the home network and requires an individual user login. The service must not be exposed to the internet.
+- **AR-10 (M)** Technology stack:
+  - **Server:** the server-side code runs on Node.js and is written in TypeScript.
+  - **Web client:** the browser-based client (AR-4) is built with Angular.
+  - **Android app:** the Android app (AR-5) is built with Ionic and Capacitor, using Angular and TypeScript. Native Capacitor plugins provide device features such as camera barcode scanning and, if needed, the label printer's SDK (AR-7).
+  - *Design note:* the web client and the Android app should share code where practical (e.g. data models, API services, validation, unit conversion), and the TypeScript types for the data exchanged with the server should be shared with the server code, so all three parts stay consistent.
 
 ## 6. Functional Requirements
 
@@ -188,7 +197,7 @@ The tool exists to achieve these goals:
 - **NF-1 Usability (M):** Recording consumption of a labeled Item on Android takes no more than 3 taps after the scan and under 10 seconds. Initial intake of a typical Costco trip (~30 products) is practical in one session.
 - **NF-2 Scale (M):** at least 10,000 active Items, 2,000 Products, 15 users, and 5 concurrent clients, with no noticeable slowdown.
 - **NF-3 Performance (S):** Searches and scans return in under 1 second on the home network.
-- **NF-4 Availability (M):** The service starts automatically after a reboot or power restoration and needs no internet to start. The server and NAS are on an existing UPS. **(S)** The server shuts down cleanly when the UPS signals low battery, so no data is lost.
+- **NF-4 Availability (M):** The service starts automatically after a reboot or power restoration and needs no internet to start. The server and NAS are on an existing UPS; the server monitors it over its USB connection (AR-1). **(S)** The server shuts down cleanly when the UPS signals low battery over USB, so no data is lost.
 - **NF-5 Data integrity (M):** Concurrent edits from multiple clients never corrupt data or silently lose a transaction.
 - **NF-6 Backup and restore (M):** **BK-1** automated backups to the NAS at least daily; **BK-2** a documented, tested restore procedure; **BK-3** at least 30 days of backups retained.
 - **NF-7 Data portability (M):** All data can be exported in an open format (CSV/JSON), so the family is never locked into the tool.
