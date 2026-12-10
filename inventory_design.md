@@ -1,6 +1,6 @@
 # Design for the Household Inventory Management Tool
 
-**Status:** Draft v0.1 (2026-12-08)
+**Status:** Draft v0.2 (2026-12-10). v0.2 records the R1 scope decisions in §6.5 and §17.
 **Based on:** [inventory_requirements.md](inventory_requirements.md) Draft v0.5
 
 This document describes how the tool will be built to meet the requirements. Requirement IDs (e.g. `AR-3`, `CT-3`) refer to the requirements document. Section 18 maps every requirement to the part of this design that covers it.
@@ -15,7 +15,7 @@ This document describes how the tool will be built to meet the requirements. Req
 | Server OS | Debian stable, no desktop environment |
 | Server software | Node.js LTS + TypeScript, Fastify HTTP framework, run by systemd |
 | Database | SQLite in WAL mode on the local SSD, accessed with `better-sqlite3` and Drizzle ORM |
-| API | JSON REST over HTTPS (`/api/v1`), plus a Server-Sent Events stream for live updates |
+| API | JSON REST over HTTPS (`/api/v1`), plus a Server-Sent Events stream for live updates (from R2; R1 polls, §6.5) |
 | HTTPS | Caddy reverse proxy with its built-in local certificate authority |
 | Web client | Angular (standalone components, signals) with Angular Material, served by the server |
 | Android app | Ionic + Capacitor + Angular; ML Kit barcode scanning; label printer via a custom Capacitor plugin |
@@ -292,6 +292,8 @@ An in-process scheduler runs these jobs; last-run times are stored in the databa
 
 `GET /api/v1/events` is a Server-Sent Events stream. The server publishes small events (`item.changed`, `alert.new`, `ups.status`, `print-job.created`). Clients use them to refresh the dashboard and open screens and to raise notifications. SSE is chosen over WebSockets because the traffic is one-way, it reconnects automatically, and it passes through Caddy without extra setup.
 
+**Release 1 uses polling instead.** The SSE stream mainly drives notifications (NT-2), which are (S), so it is built in R2. In R1 both clients refresh the dashboard and alerts when a screen opens and every 60 seconds, which meets NT-1. The "On battery" banner (§12.3) also comes from this poll. No server-side state depends on SSE, so adding it in R2 needs no data or API changes beyond the new endpoint.
+
 ### 6.6 Search (SR-1 – SR-3)
 
 - An SQLite **FTS5** index covers Product name, brand, description and Category names. Exact matches on UPC and Item ID are checked first.
@@ -463,11 +465,11 @@ All reports are produced on the server with **pdfmake** (no headless browser nee
 
 | Release | Contents |
 | --- | --- |
-| **R1 – first usable release** | All **(M)** requirements: catalog, intake with labels, consume/discard/adjust, bulk Items, moves, Places and Containers, Categories and roll-ups, par levels and below-par alerts, expiration alerts, dashboard, search/browse, reports and power-failure kit, history, admin, backups, UPS monitoring, exports |
-| **R2** | **(S)** requirements: online UPC lookup, product merge, partial-date entry and shelf-life defaults, open/use-within, Container/Location labels and scan-to-move, batch/deferred printing, split, mixed-date lots, run-out prediction, shopping list, use-first ranking, notifications, digest, filters, scheduled kit, reconciliation screen, undo, stocktake, CSV import, clean UPS shutdown |
+| **R1 – first usable release** | All **(M)** requirements: catalog, intake with Item labels (Container and Location labels are R2), consume/discard/adjust, bulk Items, moves (destination picked from a list), Places and Containers, Categories and roll-ups, par levels and below-par alerts, expiration alerts, dashboard (refreshed by polling, §6.5), search/browse, reports and power-failure kit, history, admin, backups, UPS monitoring, exports. Also three **(S)** items: partial-date entry (IN-4), shelf-life defaults (IN-5) and clean UPS shutdown (NF-4) |
+| **R2** | Remaining **(S)** requirements: online UPC lookup, product merge, open/use-within, Container/Location labels and scan-to-move, batch/deferred printing, split, mixed-date lots, run-out prediction, shopping list, use-first ranking, SSE live updates and notifications, digest, filters, scheduled kit, reconciliation screen, undo, stocktake, CSV import |
 | **Later** | **(C)** requirements: nested Containers in the UI, tags, spoilage report |
 
-Several (S) items are cheap once the R1 data model is in place (partial dates, shelf-life defaults, Container labels), and may move into R1 if time allows. Because the data model already allows for nested Containers (LC-3), tags (CT-5) and spoilage data (EX-4), the later items need no data migration. Tags would add a `tags` table and a `product_tags` join table.
+Partial dates and shelf-life defaults were moved into R1 because they are cheap once the R1 data model is in place. Clean UPS shutdown was moved into R1 because it is NUT configuration only, with no application code. Container/Location labels stay in R2, to be reconsidered for R1 once the label printer has been chosen and tested. The R1 implementation plan ([r1_implementation_plan.md](r1_implementation_plan.md) §1.3) records these decisions. Because the data model already allows for nested Containers (LC-3), tags (CT-5) and spoilage data (EX-4), the later items need no data migration. Tags would add a `tags` table and a `product_tags` join table.
 
 **Suggested build order for R1:** host setup and deployment scripts → shared package and data model → catalog, Places, Categories → intake, consume, move with history → web client browse/search → Android scan flows → labels and printing → alerts and dashboard → reports and power-failure kit → backups, UPS and status page.
 

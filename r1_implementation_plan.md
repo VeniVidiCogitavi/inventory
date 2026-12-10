@@ -1,6 +1,6 @@
 # Implementation Plan: R1 (First Usable Release)
 
-**Status:** Draft v0.1 (2026-12-09)
+**Status:** Draft v0.2 (2026-12-10). v0.2 records the §1.3 decisions.
 **Based on:** [inventory_design.md](inventory_design.md) Draft v0.1, [inventory_requirements.md](inventory_requirements.md) Draft v0.5
 
 This plan turns the R1 row of the design's release plan (§17) into milestones and tasks. R1 means every **(M)** requirement, done well enough that the household can rely on it every day. Section and requirement IDs (e.g. `§6.3`, `CN-5`) refer to the design and requirements documents.
@@ -44,21 +44,23 @@ Some (S) items are needed to run R1 safely, or cost almost nothing once the (M) 
 | Print jobs table (basis for LB-5) | The design routes every print through `print_jobs` (§10.3). The batch/deferred UI waits for R2. |
 | Clean UPS shutdown via `upsmon` (NF-4 S) | NUT configuration only, no application code. |
 | Searches and scans under 1 second (NF-3) | Checked by the NF-2 performance test we run anyway. |
+| Partial (month/year) expiration dates (IN-4) | Pulled in by decision (§1.3). |
+| Shelf-life default expiration (IN-5) | Pulled in by decision (§1.3). |
 
-### 1.3 Candidates to pull into R1 (decision needed)
+### 1.3 Decisions on the design's R1 candidates
 
-The design (§17) suggests these may move into R1 if time allows. Recommendation for each:
+The design (§17) suggests some (S) items may move into R1 if time allows. These were decided on 2026-12-10:
 
-| Item | Recommendation | Reason |
+| Item | Decision | Reason |
 | --- | --- | --- |
-| Partial (month/year) expiration dates, IN-4 | **Pull in** | Most cans and boxes print only month/year. Without it, users will invent a day, and the column `expires_precision` already exists. About a day of work. |
-| Shelf-life default, IN-5 | Pull in if IN-4 is in | A few lines in the intake form. |
-| Container/Location labels and scan-to-move, LB-4, MV-2 | Defer unless the label spike (§3, M0) goes smoothly | Scenario 1 ("scan the shelf label") depends on it, but R1 can pick the destination from a list with "recent places". |
-| Live updates over SSE (§6.5) | **Defer**; dashboards refresh on open and every 60 s | SSE mainly drives notifications (NT-2, S). Polling meets NT-1. |
+| Partial (month/year) expiration dates, IN-4 | **In R1** | Most cans and boxes print only month/year. Without it, users will invent a day, and the column `expires_precision` already exists. About a day of work. |
+| Shelf-life default, IN-5 | **In R1** | A few lines in the intake form, once IN-4 is in. |
+| Container/Location labels and scan-to-move, LB-4, MV-2 | **Deferred to R2**; revisit at the end of M0 if the printer spike goes smoothly | Scenario 1 ("scan the shelf label") depends on it, but R1 can pick the destination from a list with "recent places". |
+| Live updates over SSE (§6.5) | **Deferred to R2**; dashboards refresh on open and every 60 s | SSE mainly drives notifications (NT-2, S). Polling meets NT-1. |
 
 ### 1.4 Not in R1
 
-Everything else marked (S) or (C), as listed in §17 under R2 and Later: online UPC lookup, product merge, open/use-within, split, mixed-date lots, run-out prediction, shopping list, use-first ranking, notifications, digest, filters, scheduled kit, reconciliation screen, undo, stocktake, CSV import, nested Containers in the UI, tags, spoilage report.
+Everything else marked (S) or (C), as listed in §17 under R2 and Later: online UPC lookup, product merge, open/use-within, Container/Location labels and scan-to-move, split, mixed-date lots, run-out prediction, shopping list, use-first ranking, notifications and the SSE event stream, digest, filters, scheduled kit, reconciliation screen, undo, stocktake, CSV import, nested Containers in the UI, tags, spoilage report.
 
 **The R1 database schema still includes every column and table the design defines for these** (e.g. `item_lots`, `opened_at`, `use_within_date`, `parent_item_id`, `merged_into_id`, `reporting_equivalent`, discard `reason`), so R2 needs no data migration beyond new tables.
 
@@ -67,7 +69,7 @@ Everything else marked (S) or (C), as listed in §17 under R2 and Later: online 
 | # | Decision | Needed by | Owner |
 | --- | --- | --- | --- |
 | D1 | Label printer model (design risk 1). Short-list 2–3 against §10.1, buy one for the spike. | Start of M5; spike in M0 | |
-| D2 | Pull-ins in §1.3 | End of M0 | |
+| D2 | Pull-ins in §1.3: **decided 2026-12-10**. LB-4/MV-2 to be revisited after the printer spike. | End of M0 (revisit only) | |
 | D3 | NAS share, protocol (SMB/NFS) and service account (risk 3) | Start of M8 | |
 | D4 | Router local DNS support, else use IP or run DNS on the mini-PC (risk 2) | M0 host setup | |
 | D5 | Mini-PC purchase per §3.1 (confirm "power on after AC loss" BIOS setting) | Start of M0 | |
@@ -94,7 +96,7 @@ Exit: CI green; `https://inventory.home.arpa/api/v1/health` answers from a PC an
 
 - `shared/units`: dimensions, conversions, reporting-unit conversion (§5.4). Full unit tests.
 - `shared/ids`: Crockford Base32 encode/decode, mod-37 check character, `formatId`, `parseScan` (§5.7). Tests include the `I-03X0-4` example and transposition cases.
-- `shared/dates`: effective expiration; partial dates if D2 pulls IN-4 in.
+- `shared/dates`: effective expiration; partial dates stored as the last day of the month with `expires_precision = month`, parsed from inputs such as "11/2027" and displayed as "Nov 2027" (IN-4, §5.6); shelf-life default calculation (IN-5).
 - `shared/schemas`: Zod schemas for every R1 endpoint, types via `z.infer`.
 - Drizzle schema for **all** tables in §5.2 (see §1.4 above), with the shared ID sequence and FTS5 table; migration runner that takes a backup before migrating (§4.3).
 - SQLite settings from §4.3; a test helper that creates a temporary database.
@@ -115,7 +117,7 @@ Exit: integration tests for every endpoint above, including a 409 conflict test 
 ### M3 – Inventory operations, search and roll-ups (L)
 
 - `GET /scan/{code}` (PC-2, LB-2): Item, Container, Location, Product or "unknown UPC".
-- Intake (IN-1 – IN-3, BK-I-1): count, individual vs. one bulk Item, labeled yes/no, case UPC via `pack_quantity`. Creates Items, `add` transactions and print jobs in one transaction.
+- Intake (IN-1 – IN-3, BK-I-1): count, individual vs. one bulk Item, labeled yes/no, case UPC via `pack_quantity`, expiration with day or month precision (IN-4). Creates Items, `add` transactions and print jobs in one transaction.
 - Consume whole or part in packages or a compatible unit (CN-1, §5.3); discard with reason (CN-2); adjust (CN-3); move Item or Container, one transaction per Container move (MV-1, LC-2).
 - `GET /items/suggest` ordered by effective expiration (CN-5).
 - `GET /items/{id}` and `/history` (HS-1).
@@ -133,7 +135,8 @@ Exit: every scenario-level operation in §8 of the requirements (except outage r
 - Administration: users, Categories, Places, Products and codes, par levels, warning windows, label template selection (AD-1 – AD-3).
 - Search (SR-1), browse by Category and by Location with roll-ups (SR-2).
 - Item detail with actions (consume, discard, adjust, move, reprint label) and history.
-- Intake form (hand entry and USB-scanner burst detection, §7).
+- Intake form (hand entry and USB-scanner burst detection, §7), accepting month/year or full expiration dates (IN-4) and suggesting a date from the Product's shelf life when none is entered (IN-5).
+- Product form includes the default shelf life (PC-1).
 - Consume without label: pick Product and Place, suggested Item pre-selected (CN-5).
 - Serve as static files through Caddy (AR-4).
 
@@ -144,7 +147,7 @@ Exit: a household member can set up Categories and Places and run a full intake 
 Depends on D1.
 
 - Label template JSON (size, dpi, fields), a default 2×1 in template, template management in admin (AD-3, AR-7).
-- Server rendering to PNG, `GET /labels/{id}.png`, content per LB-1 using effective expiration.
+- Server rendering to PNG, `GET /labels/{id}.png`, content per LB-1 using effective expiration, printed as "Exp Nov 2027" for month-precision dates.
 - Print jobs: create at intake and on reprint (LB-3), `pending → printed / failed / cancelled`.
 - `label-printer` Capacitor plugin for the chosen printer.
 - Fallback if the printer slips: a PDF sheet of the same PNGs for a desktop printer on label stock, so R1 is not blocked.
@@ -159,7 +162,7 @@ Can start in parallel with M4 once M3 endpoints exist.
 - Connection indicator, heartbeat, disabled actions when offline, "Saving…" / "Not saved – Retry/Cancel" with the same idempotency key (AR-6).
 - Home: Scan button plus dashboard summary.
 - Scan Item label → Item screen: Consume all (1 tap + confirm), Consume some (number pad, unit preset), Move, Discard, More (adjust, reprint, history). Measure against NF-1 (≤ 3 taps, < 10 s).
-- Scan UPC → intake; unknown UPC → quick new-Product form (PC-3).
+- Scan UPC → intake; unknown UPC → quick new-Product form (PC-3). Expiration uses a month/year picker by default with an option for a full date (IN-4), and is pre-filled from the shelf life when the package has no date (IN-5).
 - Costco-haul mode keeping destination and printer between products (scenario 1, NF-1).
 - Consume without label (CN-5) and Move with destination picker plus recent places (MV-1).
 - APK hosted at `/app` with minimum-version check (§8.4).
@@ -236,6 +239,6 @@ Found while planning; none blocks starting M0.
 | --- | --- | --- |
 | P1 | `reporting_equivalent` is described in §5.4 but missing from the `products` columns in §5.2. | Add it to §5.2 (nullable). |
 | P2 | Crockford's mod-37 check character can be `*`, `~`, `$`, `=` or `U` (values 32–36). These are easy to misread on a small label and awkward to type from paper. | Keep them (they are part of the standard) but make sure label fonts and the kit PDF render them clearly, and accept lower-case and `u` when typed. Alternatively, skip sequence numbers whose check value is ≥ 32 (loses ~14% of the ID space, still > 900,000 IDs). |
-| P3 | §17 lists "intake with labels" for R1, while Container/Location labels (LB-4) are (S). | State in §17 that R1 labels are Item labels only unless D2 pulls LB-4 in. |
+| P3 | §17 lists "intake with labels" for R1, while Container/Location labels (LB-4) are (S). | **Done** in design v0.2 §17. |
 | P4 | AD-3 asks for "units" to be configurable; the design fixes the unit list in `shared/units` and only makes the reporting unit and display noun ("can", "roll") configurable. | Confirm that this meets AD-3, or add a small table of custom count nouns. |
-| P5 | The SSE stream (§6.5) is part of the core design, but only (S) features need it. | Record the R1 polling decision (§1.3) in the design. |
+| P5 | The SSE stream (§6.5) is part of the core design, but only (S) features need it. | **Done** in design v0.2 §6.5 (and the §1 summary). |
