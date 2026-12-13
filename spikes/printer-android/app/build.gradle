@@ -1,0 +1,35 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'net.inventory.printspike'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'net.inventory.printspike'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '0.1'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // Brother Print SDK for Android 4.13.2, downloaded by hand under Brother's EULA.
+    implementation files('libs/BrotherPrintLibrary.aar')
+    // Libraries the SDK's classes refer to; the .aar doesn't declare them.
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.2.21'
+    implementation 'androidx.core:core:1.17.0'
+
+    // E4 scanning: bundled ML Kit model (no Play services download), CameraX for the camera.
+    implementation 'com.google.mlkit:barcode-scanning:17.3.0'
+    implementation 'androidx.activity:activity:1.13.0'
+    implementation 'androidx.camera:camera-camera2:1.7.0'
+    implementation 'androidx.camera:camera-lifecycle:1.7.0'
+    implementation 'androidx.camera:camera-view:1.7.0'
+}

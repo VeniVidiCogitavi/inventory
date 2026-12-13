@@ -1,0 +1,12 @@
+{
+  "name": "label-printer-spike",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test" },
+  "dependencies": {
+    "@napi-rs/canvas": "1.2.1",
+    "bwip-js": "4.11.4",
+    "dejavu-fonts-ttf": "^2.37.3"
+  },
+  "devDependencies": { "jsqr": "1.4.0" }
+}

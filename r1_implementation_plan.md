@@ -68,12 +68,42 @@ Everything else marked (S) or (C), as listed in §17 under R2 and Later: online 
 
 | # | Decision | Needed by | Owner |
 | --- | --- | --- | --- |
-| D1 | Label printer model (design risk 1). Short-list 2–3 against §10.1, buy one for the spike. | Start of M5; spike in M0 | |
+| D1 | Label printer model (design risk 1). **Short-listed 2026-12-10** (§2.1). **Brother QL-820NWB Professional ordered 2026-12-10, received by 2026-12-12**; evaluate it against §2.2, then confirm it or move to the Zebra fallback. | Start of M5; spike in M0 | |
 | D2 | Pull-ins in §1.3: **decided 2026-12-10**. LB-4/MV-2 to be revisited after the printer spike. | End of M0 (revisit only) | |
 | D3 | NAS share, protocol (SMB/NFS) and service account (risk 3) | Start of M8 | |
 | D4 | Router local DNS support, else use IP or run DNS on the mini-PC (risk 2) | M0 host setup | |
-| D5 | Mini-PC purchase per §3.1 (confirm "power on after AC loss" BIOS setting) | Start of M0 | |
+| D5 | Mini-PC purchase per §3.1 (confirm "power on after AC loss" BIOS setting): **chosen 2026-12-10**, MeLE Quieter 4C (Business Grade) N150, 16 GB RAM, 512 GB SSD. Its BIOS has an *Auto Power ON* setting; confirm by the power-loss check in [r1_server_setup.md](r1_server_setup.md) §11. | Start of M0 | |
 | D6 | Who develops, and whether server and client work run in parallel (affects §4) | Start of M0 | |
+
+### 2.1 D1 printer short-list
+
+Short-listed against design §10.1. The QL-820NWB facts were checked online on 2026-12-12: Brother lists it as supported by the Android Mobile SDK v4 (image printing over Wi-Fi, Bluetooth and USB). The Zebra facts are still from memory, so check them before buying one.
+
+| Model | Fit against §10.1 | Notes |
+| --- | --- | --- |
+| **Brother QL-820NWB** (ordered 2026-12-10 as the QL-820NWB Professional) | 1 ✅ Brother Mobile SDK for Android; network printing for the server path · 2 ✅ 300 dpi raster · 3 ✅ Wi-Fi, Bluetooth, Ethernet; optional battery base (PA-BU-001) · 4 partial: 29 mm continuous DK tape cut to 51 mm; DK-2210 is direct-thermal paper, not freezer-rated; DK-2211 is the 29 mm film version | Low cost, common label rolls. Supports both print paths (§10.3), so web-client reprints can go straight from the server. |
+| **Zebra ZQ220 Plus / ZQ320 Plus** (fallback) | 1 ✅ Link-OS SDK for Android, ZPL bitmap (`^GF`) · 2 ✅ 203 dpi · 3 ✅ Bluetooth/Wi-Fi, battery, belt-clip portable · 4 ✅ synthetic labels with freezer-grade adhesive available | Higher cost and fewer label suppliers. Choose this one if the freezer test fails on Brother stock. |
+| Rejected: **Brother QL-600** (proposed) | Fails 3: USB only, mains power. Android SDK support unconfirmed. | It would make printing from the server the main path, with labels coming out away from the shelf. That conflicts with the phone-first print path (§10.3) and Costco-haul mode. |
+| Rejected: cheap Bluetooth printers (Phomemo, Niimbot and similar) | Fail 1: no documented SDK | |
+
+The spike adds a **freezer test** (E7 in §2.2). If the test fails, move to the Zebra fallback. Changing printer only affects the `label-printer` plugin and a label template (AR-7). The renderer and print queue are unchanged.
+
+### 2.2 QL-820NWB evaluation (on arrival)
+
+Run these checks during the M0 printer spike, and record the result and date of each one. D1 is decided when E1–E4 and E7 pass. E5, E6 and E8 can't fail the printer on their own, but record them because they affect M5 and the household runbook.
+
+| # | Check | Pass when | Result |
+| --- | --- | --- | --- |
+| E1 | **Box contents.** Note which label rolls came in the box and whether a battery base (PA-BU-001) is included. | Recorded. If there's no battery, decide whether to buy one or keep the printer on mains power in one place. | **Done 2026-12-12.** Starter rolls DK-2251 (62 mm black/red) and DK-1201 (29 × 90.3 mm die-cut). No 29 mm continuous tape, so buy DK-2210 (paper) and DK-2211 (film) for E3 and E7. No battery: decide between buying PA-BU-001 and keeping the printer on mains power. |
+| E2 | **Android SDK, Bluetooth and Wi-Fi.** A throwaway Android app uses the Brother Mobile SDK to print a server-rendered PNG (`@napi-rs/canvas` + `bwip-js`). | It prints over both Bluetooth and Wi-Fi from at least one of the family's phones, at 300 dpi, without any scaling. | **Pass 2026-12-13** on a Galaxy A17 5G (SM-A176U1, Android 16) with Brother Print SDK 4.13.2 (`spikes/printer-android`), printing one renderer PNG on DK-1201 at actual size. Wi-Fi: 1.6 s (connect 0.1 s). Bluetooth: 6.4 s (connect 1.1 s). The SDK reports printer errors, unlike TCP/9100. On Android 12+ the app needs `BLUETOOTH_SCAN` as well as `BLUETOOTH_CONNECT`, even for classic Bluetooth, which Brother's guide doesn't mention; Samsung Auto Blocker must be off to install a debug build. |
+| E3 | **Label layout.** Print the LB-1 content (QR code, Product name, Added date, Exp date, Item ID) on a 29 × 51 mm label cut from 29 mm continuous DK tape. | The text is readable at arm's length, and the check characters `*`, `~`, `$`, `=` and `U` are easy to tell apart (P2). | **Provisional pass 2026-12-12:** the 29 × 51 mm design printed centred on DK-1201 die-cut labels is readable, including `*`, `~`, `$`, `=` and `U`. Confirm on 29 mm continuous tape (DK-2210) once bought. |
+| E4 | **Scanning back.** Scan 20 printed labels with ML Kit on each family phone. | Each label scans on the first try in normal kitchen and garage lighting. | **Pass on one phone 2026-12-13:** Galaxy A17 5G (Android 16), bundled ML Kit `barcode-scanning` 17.3.0 + CameraX in `spikes/printer-android`: 20 of 20 DK-1201 labels read on the first try in both the kitchen and the garage, with 0 rejected and 0 repeats, and every check character validated. The phone was in airplane mode, so the bundled model works offline, and a grocery barcode read as UPC/EAN (scanning spike, partly done). Still to do: the other family phones, and the same check on DK-2210. |
+| E5 | **Server path.** Print the same PNG from the mini-PC over the network, using raw TCP/9100 with Brother raster or CUPS. | Works, or is recorded as not working. Only needed for the optional server path in §10.3. | Partly done 2026-12-12 from the PC: one label on DK-2251 (printed and scanned) and 20 on DK-1201 (sent in 77 s; all 20 printed clearly, none missing or printed twice) over Wi-Fi via TCP/9100. Two connection attempts failed while the printer was asleep or off the network. Brother documents the network connection as one-way, so the server may not be able to confirm that a label printed. 2026-12-12: the printer at 192.168.50.85 accepts connections on TCP/9100 but doesn't answer a status request there. |
+| E6 | **Batch speed.** Print 30 labels from the phone, as for a Costco haul (scenario 1, LB-5). | Record the total time and any dropped jobs. All 30 labels print, with none lost or printed twice. | **Pass 2026-12-13** (Galaxy A17 5G, DK-1201, one 30-page job): Bluetooth 122 s (about 4 s per label), all 30 printed once and in order; Wi-Fi 39 s (about 1.3 s per label), printed with no errors reported. Times are for 29 × 90 mm die-cut labels; 51 mm labels on DK-2210 should be shorter. |
+| E7 | **Freezer test.** Stick printed labels on typical packaging (cardboard, plastic bag, can, frozen bag), keep them in the freezer for one week, then take them out and let condensation form. | The labels stay stuck, don't fade, and still pass E4. | |
+| E8 | **Battery life.** Only if there's a battery: print labels with the printer off mains power. | Record about how many labels it prints, and the standby time. | |
+
+When the checks are done: if E1–E4 and E7 pass, mark D1 decided and revisit LB-4/MV-2 (D2). If E7 fails, try DK-2211 (29 mm white film tape), then the Zebra fallback. If E2 fails, go to the Zebra fallback.
 
 ## 3. Milestones
 
@@ -85,9 +115,9 @@ Goal: the repository, the build and the host exist, and the two biggest unknowns
 
 - Monorepo per §4.1: npm workspaces, TypeScript project references, ESLint/Prettier, Vitest, a CI workflow that builds and tests all packages.
 - Empty `shared`, `client-core`, `server`, `web`, `mobile` packages that build and import `shared`.
-- Host setup (§3.2): Debian, fixed IP, `nftables` rules, `chrony`, Caddy with `tls internal`, systemd unit for a "hello" server. Script it in `deploy/` from the start so it can be rebuilt.
+- Host setup (§3.2): Debian, fixed IP, `nftables` rules, `chrony`, Caddy with `tls internal`, systemd unit for a "hello" server. Script it in `deploy/` from the start so it can be rebuilt. Step-by-step procedure: [r1_server_setup.md](r1_server_setup.md).
 - Certificate install on one Windows PC and one Android phone; draft the `/setup` page (risk 5).
-- **Printer spike (D1):** render a 2×1 in monochrome PNG on the server with `@napi-rs/canvas` + `bwip-js`, print it from a throwaway Android app through the vendor SDK. Confirm QR scans reliably from the printed label.
+- **Printer spike (D1):** render a 2×1 in monochrome PNG on the server with `@napi-rs/canvas` + `bwip-js`, print it from a throwaway Android app through the vendor SDK on the QL-820NWB, running the evaluation checks in §2.2 as soon as the printer arrives.
 - **Scanning spike:** `@capacitor-mlkit/barcode-scanning` with the bundled model reads UPC-A, EAN-13, EAN-8 and our QR payload on the family's actual phones, with Wi-Fi off.
 
 Exit: CI green; `https://inventory.home.arpa/api/v1/health` answers from a PC and a phone without certificate warnings; a printed test label scans back correctly.
